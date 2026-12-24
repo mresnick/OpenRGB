@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <atomic>
 #include "RGBController.h"
 #include "filesystem.h"
 
@@ -112,6 +113,8 @@ public:
 
     bool                        LoadProfile(std::string profile_name);
 
+    unsigned int                GetProfileLoadedCount();
+
     void                        OnProfileAboutToLoad();
     void                        OnProfileLoaded(std::string profile_json_string);
 
@@ -151,6 +154,11 @@ private:
     | Active profile string                                 |
     \*-----------------------------------------------------*/
     std::string                 active_profile;
+
+    /*-----------------------------------------------------*\
+    | Number of profile loads completed by the local server |
+    \*-----------------------------------------------------*/
+    std::atomic<unsigned int>   profile_loaded_count{0};
 
     /*-----------------------------------------------------*\
     | Profile paths                                         |

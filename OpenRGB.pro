@@ -384,6 +384,8 @@ win32:HEADERS +=                                                                
     AutoStart/AutoStart-Windows.h                                                               \
     SuspendResume/SuspendResume_Windows.h                                                       \
 
+win32:LIBS += -lpowrprof
+
 win32:contains(QMAKE_TARGET.arch, x86_64) {
     win32:SOURCES +=                                                                            \
         i2c_smbus/Windows/i2c_smbus_pawnio.cpp                                                  \
