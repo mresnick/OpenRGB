@@ -513,6 +513,13 @@ void ProfileManager::OnProfileLoaded(std::string profile_json_string)
     {
         plugin_manager->OnProfileLoad(profile_json["plugins"]);
     }
+
+    profile_loaded_count++;
+}
+
+unsigned int ProfileManager::GetProfileLoadedCount()
+{
+    return(profile_loaded_count);
 }
 
 void ProfileManager::RegisterProfileManagerCallback(ProfileManagerCallback new_callback, void * new_callback_arg)

@@ -134,6 +134,7 @@ private:
     QTranslator                     translator;
 
     void AddSoftwareInfoPage();
+    void WaitForSuspendProfile(unsigned int loaded_count);
     void AddSupportedDevicesPage();
     void AddSettingsPage();
     void AddPluginsPage();

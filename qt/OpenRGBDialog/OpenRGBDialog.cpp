@@ -7,6 +7,7 @@
 |   SPDX-License-Identifier: GPL-2.0-or-later               |
 \*---------------------------------------------------------*/
 
+#include <chrono>
 #include <thread>
 #include "AutoStart.h"
 #include "OpenRGBDialog.h"
@@ -866,12 +867,12 @@ void OpenRGBDialog::RemovePlugin(OpenRGBPluginEntry* plugin)
     \*-----------------------------------------------------*/
     if(plugin->traymenu)
     {
-        QWidget* plugin_tray_entry = trayMenu->find(plugin->traymenu->winId());
-
-        if(plugin_tray_entry)
-        {
-            trayMenu->removeAction(plugin->traymenu->menuAction());
-        }
+        /*-------------------------------------------------*\
+        | Do not call winId() on the menu.  It creates a    |
+        | hidden native window that is never destroyed and  |
+        | gets its own copy of each suspend/resume message. |
+        \*-------------------------------------------------*/
+        trayMenu->removeAction(plugin->traymenu->menuAction());
     }
 
     /*-----------------------------------------------------*\
@@ -1503,9 +1504,55 @@ void OpenRGBDialog::UpdateProfileList()
 
 void OpenRGBDialog::OnSuspend()
 {
-    if(ResourceManager::get()->GetProfileManager()->LoadAutoProfileSuspend())
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+    unsigned int    loaded_count    = profile_manager->GetProfileLoadedCount();
+
+    if(profile_manager->LoadAutoProfileSuspend())
     {
+        WaitForSuspendProfile(loaded_count);
+
         plugin_manager->UnloadPlugins();
+    }
+}
+
+void OpenRGBDialog::WaitForSuspendProfile(unsigned int loaded_count)
+{
+    /*-----------------------------------------------------*\
+    | The computer goes to sleep as soon as this returns,   |
+    | so hold it until the suspend profile is on the        |
+    | devices.  Windows allows about 2 seconds.             |
+    |                                                       |
+    | A local server reports when it has loaded the         |
+    | profile, but the devices are written afterwards.      |
+    \*-----------------------------------------------------*/
+    const std::chrono::milliseconds load_timeout(1200);
+    const std::chrono::milliseconds write_time(400);
+
+    ProfileManager*                         profile_manager = ResourceManager::get()->GetProfileManager();
+    bool                                    loaded          = !ResourceManager::get()->IsLocalClient();
+    std::chrono::steady_clock::time_point   wait_end        = std::chrono::steady_clock::now() + (loaded ? write_time : load_timeout);
+
+    while(std::chrono::steady_clock::now() < wait_end)
+    {
+        /*-------------------------------------------------*\
+        | The server first waits for plugins to stop, which |
+        | they may do in calls queued to this thread, so    |
+        | keep running those                                |
+        \*-------------------------------------------------*/
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+
+        if(!loaded && (profile_manager->GetProfileLoadedCount() != loaded_count))
+        {
+            loaded      = true;
+            wait_end    = std::chrono::steady_clock::now() + write_time;
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+
+    if(!loaded)
+    {
+        LOG_WARNING("[OpenRGBDialog] Timed out waiting for the suspend profile to load");
     }
 }
 
